@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administração — G2M</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0e0e11">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23FF8C00'/%3E%3Cpath d='M18 11v7H6v-7M4 8h16v3H4zM12 8v10M12 8H9a1.8 1.8 0 1 1 0-3.6c2.4 0 3 3.6 3 3.6zm0 0h3a1.8 1.8 0 1 0 0-3.6c-2.4 0-3 3.6-3 3.6z' fill='none' stroke='%231a1200' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="admin-body">
+
+  <div class="auth-wrap" id="telaLogin" hidden>
+    <form class="auth-card" id="formLogin" novalidate>
+      <div class="auth-card__brand">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24"><path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M3 7h18v5H3zM12 7v14M12 7H8a2.5 2.5 0 1 1 0-5c3 0 4 5 4 5zm0 0h4a2.5 2.5 0 1 0 0-5c-3 0-4 5-4 5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        </span>
+        <div class="brand-text">
+          <strong>G2M</strong>
+          <span>Produtos personalizados</span>
+        </div>
+      </div>
+
+      <h1 class="auth-card__title">Painel da loja</h1>
+      <p class="auth-card__sub">Acesso restrito à gestão de produtos.</p>
+
+      <div class="auth-input" id="campoUsuario" style="margin-top: 22px;">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <label class="sr-only" for="usuario">Usuário do administrador</label>
+        <input type="text" id="usuario" placeholder="Ex.: admin" autocomplete="username"
+               maxlength="64" autocapitalize="none" spellcheck="false"
+               aria-describedby="usuarioDica" required>
+      </div>
+      <p class="login-dica" id="usuarioDica">
+        Apenas letras minúsculas, números, ponto e hífen. Ex.: <strong>admin</strong> → conta <strong>admin@g2mhub.com.br</strong>.
+      </p>
+
+      <div class="auth-input" style="margin-top: 12px;">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+        <label class="sr-only" for="senha">Senha de acesso</label>
+        <input type="password" id="senha" placeholder="Senha de acesso" autocomplete="current-password" required>
+      </div>
+
+      <div class="auth__error" id="erroLogin" role="alert">
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v6M12 16.5v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <span></span>
+      </div>
+
+      <button class="btn btn--filled btn--lg auth-submit" type="submit" id="btnEntrar">Entrar no painel</button>
+
+      <p class="login-note">A conta é criada no Supabase com esse e-mail interno; aqui, digite apenas o usuário. O domínio pode ser trocado em <code>js/config.js</code>.</p>
+    </form>
+    <p class="auth-foot"><a href="index.html">← Voltar para a vitrine</a></p>
+  </div>
+
+  <div id="telaAdmin" hidden>
+    <header class="topbar admin-topbar">
+      <div class="admin-brand">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M3 7h18v5H3zM12 7v14M12 7H8a2.5 2.5 0 1 1 0-5c3 0 4 5 4 5zm0 0h4a2.5 2.5 0 1 0 0-5c-3 0-4 5-4 5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        </span>
+        <div>
+          <strong>G2M</strong>
+          <span class="admin-brand__sub">Painel de produtos</span>
+        </div>
+      </div>
+
+      <div class="admin-actions">
+        <a class="btn btn--text btn--sm" href="index.html">Ver vitrine</a>
+        <button class="btn btn--outlined btn--sm" type="button" id="btnSair">Sair</button>
+      </div>
+    </header>
+
+    <main class="content admin-content">
+      <div class="page-head">
+        <div>
+          <h1>Produtos</h1>
+          <p class="page-head__sub">Cadastre, edite e remova os itens que aparecem na vitrine.</p>
+        </div>
+      </div>
+
+      <section class="card card--pad whats-card">
+        <div class="whats-card__head">
+          <div>
+            <h2 class="card__title">WhatsApp da loja</h2>
+            <p class="card__sub">Número que recebe os pedidos finalizados na vitrine.</p>
+          </div>
+          <span class="badge">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M20.5 3.5A11 11 0 0 0 3 16.8L2 22l5.3-1a11 11 0 0 0 13.2-17.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            <span id="whatsAtual">não configurado</span>
+          </span>
+        </div>
+
+        <div class="whats-card__form">
+          <div class="field">
+            <label for="whatsapp">Número atual</label>
+            <input type="tel" id="whatsapp" inputmode="tel" maxlength="20"
+                   placeholder="5521999999999" autocomplete="off"
+                   aria-describedby="whatsDica">
+            <span class="field__err"></span>
+          </div>
+          <button class="btn btn--filled" type="button" id="btnSalvarWhats">Salvar número</button>
+        </div>
+
+        <p class="field__help" id="whatsDica">
+          Informe DDI + DDD + número, só dígitos. Ex.: 5521999999999. Este valor vale no botão “Finalizar no WhatsApp”.
+        </p>
+      </section>
+
+      <div class="admin-grid">
+
+        <section class="card card--pad form-card" id="formCard">
+          <h2 class="card__title" id="formTitulo">Novo produto</h2>
+          <p class="card__sub" id="formSub">Os produtos salvos aparecem na vitrine imediatamente.</p>
+
+          <form class="admin-form" id="formProduto" novalidate>
+            <div class="field" style="margin-top: 18px;">
+              <label for="nome">Nome do produto *</label>
+              <input type="text" id="nome" maxlength="80" placeholder="Ex.: Caneca personalizada" required>
+              <span class="field__err"></span>
+            </div>
+
+            <div class="field">
+              <label for="descricao">Descrição *</label>
+              <textarea id="descricao" maxlength="200" placeholder="Descrição curta exibida no card" required></textarea>
+              <span class="field__err"></span>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="preco">Preço (R$) *</label>
+                <input type="text" id="preco" inputmode="decimal" placeholder="0,00" autocomplete="off" required>
+                <span class="field__err"></span>
+              </div>
+              <div class="field">
+                <label for="promo">Promocional (R$)</label>
+                <input type="text" id="promo" inputmode="decimal" placeholder="0,00" autocomplete="off">
+                <span class="field__err"></span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="imagem">Imagem (URL opcional)</label>
+              <input type="url" id="imagem" placeholder="https://… ou assets/foto.jpg" autocomplete="off">
+              <span class="field__err"></span>
+              <p class="field__help">Sem imagem, o produto usa um placeholder com o ícone da loja.</p>
+            </div>
+
+            <div class="form-actions">
+              <button class="btn btn--filled" type="submit" id="btnSalvar">Salvar produto</button>
+              <button class="btn btn--outlined" type="button" id="btnCancelar" hidden>Cancelar edição</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card card--pad">
+          <div class="lista-head">
+            <div>
+              <h2 class="card__title">Catálogo</h2>
+              <p class="card__sub">Itens disponíveis na vitrine</p>
+            </div>
+            <span class="badge" id="contadorProdutos">0 produtos</span>
+          </div>
+
+          <div class="prod-list" id="lista"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="dialog-overlay" id="dialogExcluir" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitulo">
+      <div class="dialog__head">
+        <div class="dialog__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h2 class="dialog__title" id="dialogTitulo">Remover produto</h2>
+      </div>
+      <div class="dialog__body">
+        <p class="dialog__msg" id="dialogMsg"></p>
+      </div>
+      <div class="dialog__foot">
+        <button class="btn btn--text" type="button" id="btnCancelarExclusao">Cancelar</button>
+        <button class="btn btn--danger" type="button" id="btnConfirmarExclusao">Remover</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="snack-wrap" id="snacks" aria-live="polite"></div>
+
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

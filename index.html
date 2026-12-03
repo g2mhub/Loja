@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>G2M — Produtos personalizados</title>
+  <meta name="description" content="Catálogo de produtos personalizados da G2M com pedido direto pelo WhatsApp.">
+  <meta name="theme-color" content="#0e0e11">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="G2M — Produtos personalizados">
+  <meta property="og:description" content="Confira os produtos personalizados e faça seu pedido pelo WhatsApp.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23FF8C00'/%3E%3Cpath d='M18 11v7H6v-7M4 8h16v3H4zM12 8v10M12 8H9a1.8 1.8 0 1 1 0-3.6c2.4 0 3 3.6 3 3.6zm0 0h3a1.8 1.8 0 1 0 0-3.6c-2.4 0-3 3.6-3 3.6z' fill='none' stroke='%231a1200' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/vitrine.css">
+</head>
+<body>
+  <a class="skip-link" href="#catalogo">Ir para o catálogo</a>
+
+  <header class="loja-head">
+    <div class="wrap loja-head__inner">
+      <div class="loja-brand">
+        <span class="loja-brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M3 7h18v5H3zM12 7v14M12 7H8a2.5 2.5 0 1 1 0-5c3 0 4 5 4 5zm0 0h4a2.5 2.5 0 1 0 0-5c-3 0-4 5-4 5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        </span>
+        <div>
+          <h1 class="loja-brand__name" id="lojaNome">G2M</h1>
+          <p class="loja-brand__sub" id="lojaSub">Produtos personalizados</p>
+        </div>
+      </div>
+
+      <div class="loja-head__acoes">
+        <a class="btn-admin" href="admin.html" aria-label="Abra a administração da loja">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+          <span>Admin</span>
+        </a>
+        <button class="btn-cart" id="btnCarrinho" type="button" aria-controls="drawer" aria-expanded="false" aria-label="Abrir carrinho">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4h-2l-1 2v1h2l2.4 8.4a2 2 0 0 0 1.9 1.6h7.4a2 2 0 0 0 2-1.5L21 8H6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20" r="1.4" fill="currentColor"/><circle cx="18" cy="20" r="1.4" fill="currentColor"/></svg>
+          <span>Carrinho</span>
+          <span class="badge-count" id="cartCount" aria-hidden="true" hidden>0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" id="catalogo">
+    <div class="loja-aviso" id="lojaAviso" hidden></div>
+
+    <section class="filtros">
+      <label class="busca">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <input type="search" id="busca" placeholder="Buscar produto…" autocomplete="off" aria-label="Buscar produto">
+      </label>
+    </section>
+
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <div class="grid" id="grid" hidden></div>
+
+    <div class="vazio" id="vazio" hidden>
+      <div class="vazio__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="40" height="40"><path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M3 7h18v5H3zM12 7v14M12 7H8a2.5 2.5 0 1 1 0-5c3 0 4 5 4 5zm0 0h4a2.5 2.5 0 1 0 0-5c-3 0-4 5-4 5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      </div>
+      <h2 id="vazioTitulo">Nenhum produto disponível</h2>
+      <p id="vazioTexto">Em breve novidades por aqui.</p>
+      <button class="btn-sec" id="btnRecarregar" type="button" hidden>Tentar novamente</button>
+    </div>
+  </main>
+
+  <footer class="loja-foot">
+    <div class="wrap">
+      <p id="lojaFoot">Pedidos são finalizados pelo WhatsApp.</p>
+    </div>
+  </footer>
+
+  <div class="drawer-backdrop" id="backdrop" hidden></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitulo" hidden>
+    <header class="drawer__head">
+      <h2 id="drawerTitulo">Seu pedido</h2>
+      <button class="icon-btn" id="btnFechar" type="button" aria-label="Fechar carrinho">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <div class="drawer__body" id="drawerBody"></div>
+    <footer class="drawer__foot" id="drawerFoot"></footer>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <noscript>
+    <div class="wrap"><p>Ative o JavaScript para ver os produtos e montar seu pedido.</p></div>
+  </noscript>
+
+  <script type="module" src="js/vitrine.js"></script>
+</body>
+</html>

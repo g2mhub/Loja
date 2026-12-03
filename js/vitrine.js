@@ -1,0 +1,454 @@
+import { CONFIG } from './config.js';
+import {
+  escapar,
+  formatarBRL,
+  imagemSegura,
+  lerCarrinho,
+  lerWhatsApp,
+  listarProdutos,
+  precoEfetivo,
+  salvarCarrinho,
+  temPromocao,
+} from './dados.js';
+
+const el = {
+  grid: document.getElementById('grid'),
+  vazio: document.getElementById('vazio'),
+  vazioTitulo: document.getElementById('vazioTitulo'),
+  vazioTexto: document.getElementById('vazioTexto'),
+  btnRecarregar: document.getElementById('btnRecarregar'),
+  status: document.getElementById('status'),
+  busca: document.getElementById('busca'),
+  aviso: document.getElementById('lojaAviso'),
+  nome: document.getElementById('lojaNome'),
+  sub: document.getElementById('lojaSub'),
+  rodape: document.getElementById('lojaFoot'),
+  btnCarrinho: document.getElementById('btnCarrinho'),
+  contador: document.getElementById('cartCount'),
+  drawer: document.getElementById('drawer'),
+  backdrop: document.getElementById('backdrop'),
+  btnFechar: document.getElementById('btnFechar'),
+  corpo: document.getElementById('drawerBody'),
+  rodapeCarrinho: document.getElementById('drawerFoot'),
+  toast: document.getElementById('toast'),
+};
+
+let produtos = [];
+let carrinho = lerCarrinho();
+let termoBusca = '';
+let whatsappLoja = '';
+let catalogoCarregado = false;
+
+let temporizadorToast = null;
+
+function mostrarToast(mensagem) {
+  el.toast.textContent = mensagem;
+  el.toast.hidden = false;
+  clearTimeout(temporizadorToast);
+  temporizadorToast = setTimeout(() => {
+    el.toast.hidden = true;
+  }, 2600);
+}
+
+function normalizar(texto) {
+  return String(texto || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function svgPresente(tamanho = 22) {
+  return `<svg viewBox="0 0 24 24" width="${tamanho}" height="${tamanho}" aria-hidden="true">
+    <path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M3 7h18v5H3zM12 7v14M12 7H8a2.5 2.5 0 1 1 0-5c3 0 4 5 4 5zm0 0h4a2.5 2.5 0 1 0 0-5c-3 0-4 5-4 5z"
+      fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+function svgWhatsApp() {
+  return `<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+    <path d="M20.5 3.5A11 11 0 0 0 3 16.8L2 22l5.3-1a11 11 0 0 0 13.2-17.5z"
+      fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M8.6 7.4c.4 0 .8.3 1 .9l.7 1.6c.1.3 0 .6-.2.8l-.7.6c.6 1.2 1.6 2.2 2.8 2.8l.6-.7c.2-.2.5-.3.8-.2l1.6.7c.6.2.9.6.9 1 0 1-.8 1.9-1.8 2-3.6.2-7.8-3.9-7.6-7.5 0-1 1-2 2-2z"
+      fill="currentColor"/>
+  </svg>`;
+}
+
+function cartaoHTML(produto) {
+  const promo = temPromocao(produto);
+  const imagem = imagemSegura(produto.imagem);
+
+  const midia = imagem
+    ? `<img src="${escapar(imagem)}" alt="${escapar(produto.nome)}"
+         onerror="this.remove()">`
+    : '';
+
+  const precos = promo
+    ? `<div class="precos precos--promo">
+         <span class="precos__de">${formatarBRL(produto.preco)}</span>
+         <span class="precos__por">${formatarBRL(produto.precoPromocional)}</span>
+       </div>`
+    : `<div class="precos">
+         <span class="precos__por">${formatarBRL(produto.preco)}</span>
+       </div>`;
+
+  return `
+    <article class="card">
+      <div class="card__img ${imagem ? '' : 'card__img--sem'}"
+           ${imagem ? '' : `role="img" aria-label="${escapar(produto.nome)} sem imagem"`}>
+        ${midia}
+        ${imagem ? '' : `<span class="card__sem-texto" aria-hidden="true">${svgPresente(30)}<br>Sem imagem</span>`}
+        ${promo ? '<span class="card__tag card__tag--promo">Promoção</span>' : ''}
+      </div>
+      <div class="card__body">
+        <h2 class="card__title">${escapar(produto.nome)}</h2>
+        <p class="card__desc">${escapar(produto.descricao)}</p>
+        <div class="card__foot">
+          ${precos}
+          <button class="btn-add" type="button" data-adicionar="${escapar(produto.id)}"
+                  aria-label="Adicionar ${escapar(produto.nome)} ao carrinho">Adicionar</button>
+        </div>
+      </div>
+    </article>`;
+}
+
+function renderizarVitrine() {
+  const filtro = normalizar(termoBusca);
+  const visiveis = produtos.filter(
+    (produto) =>
+      !filtro ||
+      normalizar(produto.nome).includes(filtro) ||
+      normalizar(produto.descricao).includes(filtro),
+  );
+
+  el.grid.innerHTML = visiveis.map(cartaoHTML).join('');
+
+  const catalogoVazio = produtos.length === 0;
+  el.grid.hidden = visiveis.length === 0;
+  el.vazio.hidden = visiveis.length > 0;
+  el.btnRecarregar.hidden = true;
+
+  if (visiveis.length === 0) {
+    el.vazioTitulo.textContent = catalogoVazio
+      ? 'Nenhum produto cadastrado ainda'
+      : 'Nenhum produto encontrado';
+    el.vazioTexto.textContent = catalogoVazio
+      ? 'Estamos preparando novidades. Volte em breve ou fale com a gente no WhatsApp.'
+      : 'Tente outro termo de busca ou limpe o filtro.';
+  }
+
+  const total = visiveis.length;
+  el.status.textContent =
+    total === 0 ? '' : `${total} ${total === 1 ? 'produto encontrado' : 'produtos encontrados'}`;
+}
+
+function mostrarErroCatalogo(mensagem) {
+  el.grid.hidden = true;
+  el.vazio.hidden = false;
+  el.vazioTitulo.textContent = 'Não foi possível carregar o catálogo';
+  el.vazioTexto.textContent = mensagem;
+  el.btnRecarregar.hidden = false;
+  el.status.textContent = '';
+  atualizarContador();
+}
+
+async function carregarCatalogo() {
+  el.status.textContent = 'Carregando produtos…';
+  el.vazio.hidden = true;
+  el.grid.hidden = true;
+
+  try {
+    produtos = await listarProdutos();
+    catalogoCarregado = true;
+    renderizarVitrine();
+  } catch (erro) {
+    console.warn(erro);
+    catalogoCarregado = false;
+    mostrarErroCatalogo(erro.message || 'Verifique sua conexão e tente novamente.');
+  }
+
+  renderizarCarrinho();
+}
+
+async function atualizarWhatsApp() {
+  try {
+    whatsappLoja = await lerWhatsApp();
+  } catch (erro) {
+    console.warn(erro);
+    whatsappLoja = '';
+  }
+}
+
+function itensDoCarrinho() {
+
+  return carrinho
+    .map((item) => {
+      const produto = produtos.find((p) => p.id === item.id);
+      return produto ? { produto, quantidade: item.quantidade } : null;
+    })
+    .filter(Boolean);
+}
+
+function calcularTotais(itens) {
+  return itens.reduce(
+    (total, { produto, quantidade }) => {
+      const unitario = precoEfetivo(produto);
+      total.quantidade += quantidade;
+      total.valor += unitario * quantidade;
+      if (temPromocao(produto)) {
+        total.economia += (produto.preco - unitario) * quantidade;
+      }
+      return total;
+    },
+    { quantidade: 0, valor: 0, economia: 0 },
+  );
+}
+
+function atualizarContador() {
+  const quantidade = carrinho.reduce((soma, item) => soma + item.quantidade, 0);
+  el.contador.textContent = quantidade;
+  el.contador.hidden = quantidade === 0;
+}
+
+function adicionarAoCarrinho(id) {
+  const produto = produtos.find((p) => p.id === id);
+  if (!produto) return;
+
+  const item = carrinho.find((i) => i.id === id);
+  if (item) {
+    item.quantidade += 1;
+  } else {
+    carrinho.push({ id, quantidade: 1 });
+  }
+
+  salvarCarrinho(carrinho);
+  atualizarContador();
+  renderizarCarrinho();
+  mostrarToast(`"${produto.nome}" adicionado ao carrinho.`);
+}
+
+function alterarQuantidade(id, delta) {
+  const item = carrinho.find((i) => i.id === id);
+  if (!item) return;
+
+  item.quantidade += delta;
+
+  if (item.quantidade < 1) {
+    carrinho = carrinho.filter((i) => i.id !== id);
+  }
+
+  salvarCarrinho(carrinho);
+  atualizarContador();
+  renderizarCarrinho();
+}
+
+function removerDoCarrinho(id) {
+  carrinho = carrinho.filter((i) => i.id !== id);
+  salvarCarrinho(carrinho);
+  atualizarContador();
+  renderizarCarrinho();
+
+  const produto = produtos.find((p) => p.id === id);
+  mostrarToast(`"${produto ? produto.nome : 'Produto'}" removido do carrinho.`);
+}
+
+function linhaCarrinhoHTML({ produto, quantidade }) {
+  const promo = temPromocao(produto);
+  const unitario = precoEfetivo(produto);
+  const subtotal = unitario * quantidade;
+  const imagem = imagemSegura(produto.imagem);
+
+  return `
+    <div class="linha" data-id="${escapar(produto.id)}">
+      <div class="linha__thumb">
+        ${imagem ? `<img src="${escapar(imagem)}" alt="" onerror="this.remove()">` : svgPresente(20)}
+      </div>
+      <div class="linha__info">
+        <p class="linha__nome">${escapar(produto.nome)}</p>
+        <p class="linha__valor">
+          ${formatarBRL(unitario)} cada
+          ${promo ? `<s>${formatarBRL(produto.preco)}</s>` : ''}
+        </p>
+        <div class="qtd" role="group" aria-label="Quantidade de ${escapar(produto.nome)}">
+          <button type="button" data-menos="${escapar(produto.id)}" aria-label="Diminuir quantidade de ${escapar(produto.nome)}">−</button>
+          <span aria-live="polite">${quantidade}</span>
+          <button type="button" data-mais="${escapar(produto.id)}" aria-label="Aumentar quantidade de ${escapar(produto.nome)}">+</button>
+        </div>
+      </div>
+      <div class="linha__dir">
+        <strong class="linha__sub">${formatarBRL(subtotal)}</strong>
+        <button class="remover" type="button" data-remover="${escapar(produto.id)}">remover</button>
+      </div>
+    </div>`;
+}
+
+function montarMensagem(itens, totais) {
+  const linhas = itens.map(({ produto, quantidade }) => {
+    const unitario = precoEfetivo(produto);
+    const subtotal = unitario * quantidade;
+    const detalhePromo = temPromocao(produto)
+      ? ` (promoção, de ${formatarBRL(produto.preco)})`
+      : '';
+    return `• ${produto.nome} — ${quantidade}x ${formatarBRL(unitario)}${detalhePromo} = ${formatarBRL(subtotal)}`;
+  });
+
+  const economia = totais.economia > 0 ? `\nEconomia: ${formatarBRL(totais.economia)}` : '';
+
+  return [
+    CONFIG.mensagemInicial,
+    '',
+    ...linhas,
+    '',
+    `Total: ${formatarBRL(totais.valor)}${economia}`,
+    '',
+    'Aguardo a confirmação. Obrigado!',
+  ].join('\n');
+}
+
+function renderizarCarrinho() {
+  const itens = itensDoCarrinho();
+  const totais = calcularTotais(itens);
+  const numero = String(whatsappLoja || '').replace(/\D/g, '');
+
+  if (itens.length === 0) {
+    el.corpo.innerHTML = `
+      <div class="carrinho-vazio">
+        <span class="carrinho-vazio__icon">${svgPresente(34)}</span>
+        <strong>Seu carrinho está vazio</strong>
+        <p>Adicione produtos da vitrine para montar seu pedido.</p>
+      </div>`;
+
+    el.rodapeCarrinho.innerHTML = `
+      <a class="btn-wa" aria-disabled="true" tabindex="-1">${svgWhatsApp()} Finalizar no WhatsApp</a>
+      <p class="nota">O pedido é enviado por mensagem; o pagamento é combinado na conversa.</p>`;
+  } else {
+    el.corpo.innerHTML = itens.map(linhaCarrinhoHTML).join('');
+
+    const linkWhats = numero
+      ? `https://wa.me/${numero}?text=${encodeURIComponent(montarMensagem(itens, totais))}`
+      : '';
+
+    el.rodapeCarrinho.innerHTML = `
+      <div class="totais">
+        <div class="totais__row">
+          <span>${totais.quantidade} ${totais.quantidade === 1 ? 'item' : 'itens'}</span>
+          <span>${formatarBRL(totais.valor)}</span>
+        </div>
+        ${
+          totais.economia > 0
+            ? `<div class="totais__row totais__row--desconto">Economia<span>− ${formatarBRL(totais.economia)}</span></div>`
+            : ''
+        }
+        <div class="totais__row totais__row--total">
+          <span>Total</span><span>${formatarBRL(totais.valor)}</span>
+        </div>
+      </div>
+      ${
+        linkWhats
+          ? `<a class="btn-wa" id="btnWhats" href="${escapar(linkWhats)}" target="_blank" rel="noopener">
+               ${svgWhatsApp()} Finalizar no WhatsApp
+             </a>`
+          : `<p class="nota">WhatsApp da loja ainda não configurado. Cadastre o número em Administração → WhatsApp da loja.</p>
+             <a class="btn-wa" aria-disabled="true" tabindex="-1">${svgWhatsApp()} Finalizar no WhatsApp</a>`
+      }
+      <button class="btn-sec" type="button" id="btnCopiar">Copiar pedido</button>
+      <p class="nota">O pedido é enviado por mensagem; o pagamento é combinado na conversa.</p>`;
+
+    el.rodapeCarrinho.dataset.mensagem = montarMensagem(itens, totais);
+  }
+
+  el.contador.textContent = totais.quantidade;
+  el.contador.hidden = totais.quantidade === 0;
+}
+
+async function abrirCarrinho() {
+
+  await atualizarWhatsApp();
+  renderizarCarrinho();
+  el.drawer.hidden = false;
+  el.backdrop.hidden = false;
+  el.btnCarrinho.setAttribute('aria-expanded', 'true');
+  document.body.style.overflow = 'hidden';
+  el.btnFechar.focus();
+}
+
+function fecharCarrinho() {
+  el.drawer.hidden = true;
+  el.backdrop.hidden = true;
+  el.btnCarrinho.setAttribute('aria-expanded', 'false');
+  document.body.style.overflow = '';
+  el.btnCarrinho.focus();
+}
+
+async function copiarPedido() {
+  const mensagem = el.rodapeCarrinho.dataset.mensagem || '';
+  if (!mensagem) return;
+
+  try {
+    await navigator.clipboard.writeText(mensagem);
+    mostrarToast('Pedido copiado. Envie no WhatsApp da loja.');
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = mensagem;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+    mostrarToast('Pedido copiado. Envie no WhatsApp da loja.');
+  }
+}
+
+el.busca.addEventListener('input', (evento) => {
+  termoBusca = evento.target.value;
+  if (catalogoCarregado) renderizarVitrine();
+});
+
+el.grid.addEventListener('click', (evento) => {
+  const botao = evento.target.closest('[data-adicionar]');
+  if (botao) adicionarAoCarrinho(botao.dataset.adicionar);
+});
+
+el.corpo.addEventListener('click', (evento) => {
+  const mais = evento.target.closest('[data-mais]');
+  const menos = evento.target.closest('[data-menos]');
+  const remover = evento.target.closest('[data-remover]');
+
+  if (mais) alterarQuantidade(mais.dataset.mais, 1);
+  if (menos) alterarQuantidade(menos.dataset.menos, -1);
+  if (remover) removerDoCarrinho(remover.dataset.remover);
+});
+
+el.rodapeCarrinho.addEventListener('click', (evento) => {
+  if (evento.target.closest('#btnCopiar')) copiarPedido();
+});
+
+el.btnRecarregar.addEventListener('click', carregarCatalogo);
+el.btnCarrinho.addEventListener('click', abrirCarrinho);
+el.btnFechar.addEventListener('click', fecharCarrinho);
+el.backdrop.addEventListener('click', fecharCarrinho);
+
+document.addEventListener('keydown', (evento) => {
+  if (evento.key === 'Escape' && !el.drawer.hidden) fecharCarrinho();
+});
+
+window.addEventListener('storage', (evento) => {
+  if (evento.key === CONFIG.chaveCarrinho) {
+    carrinho = lerCarrinho();
+    atualizarContador();
+    renderizarCarrinho();
+  }
+});
+
+el.nome.textContent = CONFIG.nome;
+el.sub.textContent = CONFIG.subtitulo;
+el.rodape.textContent = CONFIG.rodape;
+el.aviso.textContent = CONFIG.aviso;
+el.aviso.hidden = !CONFIG.aviso;
+document.title = `${CONFIG.nome} — ${CONFIG.subtitulo}`;
+
+atualizarContador();
+renderizarCarrinho();
+carregarCatalogo();
+atualizarWhatsApp().then(renderizarCarrinho);

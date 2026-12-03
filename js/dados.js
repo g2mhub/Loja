@@ -1,0 +1,216 @@
+import { CONFIG } from './config.js';
+import { MENSAGEM_SEM_BACKEND, supabase } from './supabase.js';
+
+const COLUNAS_PRODUTO = 'id, nome, descricao, preco, preco_promocional, imagem';
+
+export function formatarBRL(valor) {
+  return Number(valor || 0).toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  });
+}
+
+export function paraNumero(texto) {
+  if (typeof texto === 'number') return Number.isFinite(texto) ? texto : 0;
+  const limpo = String(texto || '')
+    .replace(/\./g, '')
+    .replace(',', '.')
+    .replace(/[^\d.]/g, '');
+  const numero = Number(limpo);
+  return Number.isFinite(numero) ? numero : 0;
+}
+
+export function formatarCampoMoeda(texto) {
+  const digitos = String(texto || '').replace(/\D/g, '').slice(0, 11);
+  if (!digitos) return '';
+  return (Number(digitos) / 100).toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+export function escapar(texto) {
+  const mapa = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(texto ?? '').replace(/[&<>"']/g, (caractere) => mapa[caractere]);
+}
+
+export function imagemSegura(url) {
+  const valor = String(url || '').trim();
+  if (!valor) return '';
+  if (/^(https?:\/\/|data:image\/|assets\/|\.\/|\/)/i.test(valor)) return valor;
+  return '';
+}
+
+export function temPromocao(produto) {
+  return (
+    produto &&
+    Number(produto.precoPromocional) > 0 &&
+    Number(produto.precoPromocional) < Number(produto.preco)
+  );
+}
+
+export function precoEfetivo(produto) {
+  if (!produto) return 0;
+  return temPromocao(produto)
+    ? Number(produto.precoPromocional)
+    : Number(produto.preco);
+}
+
+export function apenasDigitos(valor) {
+  return String(valor || '').replace(/\D/g, '');
+}
+
+export function formatarWhatsApp(numero) {
+  const digitos = apenasDigitos(numero);
+  if (!digitos) return 'não configurado';
+
+  if (digitos.startsWith('55') && (digitos.length === 12 || digitos.length === 13)) {
+    const ddd = digitos.slice(2, 4);
+    const resto = digitos.slice(4);
+    const corte = resto.length - 4;
+    return `+55 (${ddd}) ${resto.slice(0, corte)}-${resto.slice(corte)}`;
+  }
+
+  return `+${digitos}`;
+}
+
+export function traduzErro(erro) {
+  const mensagem = String(erro?.message || erro || '');
+  const codigo = String(erro?.code || '');
+
+  if (codigo === '42P01' || /does not exist/i.test(mensagem)) {
+    return 'Tabela não encontrada. Execute o SQL de configuração em supabase/schema.sql.';
+  }
+  if (codigo === '42501' || /row-level security/i.test(mensagem)) {
+    return 'Sem permissão para esta ação. Verifique as políticas de RLS no Supabase.';
+  }
+  if (codigo === '23514') {
+    return 'Os valores não respeitam as regras do banco (promoção menor que o preço).';
+  }
+  if (/JWT|session/i.test(mensagem)) {
+    return 'Sessão expirada. Entre novamente no painel.';
+  }
+  if (/fetch|network|Failed to fetch/i.test(mensagem)) {
+    return 'Não foi possível conectar ao Supabase. Verifique a internet e a URL do projeto.';
+  }
+  return mensagem || 'Ocorreu um erro inesperado.';
+}
+
+function normalizarProduto(linha) {
+  return {
+    id: String(linha.id),
+    nome: String(linha.nome || ''),
+    descricao: String(linha.descricao || ''),
+    preco: Number(linha.preco) || 0,
+    precoPromocional:
+      linha.preco_promocional === null || linha.preco_promocional === undefined
+        ? null
+        : Number(linha.preco_promocional),
+    imagem: imagemSegura(linha.imagem),
+  };
+}
+
+function dadosDoProduto(produto) {
+  return {
+    nome: produto.nome,
+    descricao: produto.descricao,
+    preco: produto.preco,
+    preco_promocional: produto.precoPromocional,
+    imagem: produto.imagem || null,
+  };
+}
+
+function exigirCliente() {
+  if (!supabase) throw new Error(MENSAGEM_SEM_BACKEND);
+  return supabase;
+}
+
+export async function listarProdutos() {
+  const cliente = exigirCliente();
+  const { data, error } = await cliente
+    .from('produtos')
+    .select(COLUNAS_PRODUTO)
+    .order('criado_em', { ascending: true });
+
+  if (error) throw new Error(traduzErro(error));
+  return (data || []).map(normalizarProduto);
+}
+
+export async function criarProduto(produto) {
+  const cliente = exigirCliente();
+  const { data, error } = await cliente
+    .from('produtos')
+    .insert(dadosDoProduto(produto))
+    .select(COLUNAS_PRODUTO)
+    .single();
+
+  if (error) throw new Error(traduzErro(error));
+  return normalizarProduto(data);
+}
+
+export async function atualizarProduto(id, produto) {
+  const cliente = exigirCliente();
+  const { data, error } = await cliente
+    .from('produtos')
+    .update(dadosDoProduto(produto))
+    .eq('id', id)
+    .select(COLUNAS_PRODUTO)
+    .single();
+
+  if (error) throw new Error(traduzErro(error));
+  return normalizarProduto(data);
+}
+
+export async function removerProduto(id) {
+  const cliente = exigirCliente();
+  const { error } = await cliente.from('produtos').delete().eq('id', id);
+  if (error) throw new Error(traduzErro(error));
+}
+
+export async function lerWhatsApp() {
+  if (!supabase) return '';
+
+  const { data, error } = await supabase
+    .from('configuracoes')
+    .select('whatsapp')
+    .eq('id', true)
+    .maybeSingle();
+
+  if (error) throw new Error(traduzErro(error));
+  return apenasDigitos(data?.whatsapp || '');
+}
+
+export async function salvarWhatsApp(numero) {
+  const cliente = exigirCliente();
+  const { error } = await cliente
+    .from('configuracoes')
+    .upsert({ id: true, whatsapp: apenasDigitos(numero) }, { onConflict: 'id' });
+
+  if (error) throw new Error(traduzErro(error));
+}
+
+export function lerCarrinho() {
+  try {
+    const lista = JSON.parse(localStorage.getItem(CONFIG.chaveCarrinho) || '[]');
+    if (!Array.isArray(lista)) return [];
+    return lista
+      .map((item) => ({
+        id: String(item.id || ''),
+        quantidade: Math.max(1, Math.floor(Number(item.quantidade) || 1)),
+      }))
+      .filter((item) => item.id);
+  } catch (erro) {
+    console.warn('Não foi possível ler o carrinho salvo.', erro);
+    return [];
+  }
+}
+
+export function salvarCarrinho(itens) {
+  try {
+    localStorage.setItem(CONFIG.chaveCarrinho, JSON.stringify(itens));
+    return true;
+  } catch (erro) {
+    console.warn('Não foi possível salvar o carrinho.', erro);
+    return false;
+  }
+}

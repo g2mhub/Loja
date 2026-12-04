@@ -31,6 +31,34 @@
 
 .form-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
 
+.field__label {
+  font-size: .76rem; font-weight: 600; color: var(--text-3);
+  letter-spacing: .04em; text-transform: uppercase;
+}
+
+.tamanhos { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.tamanho { position: relative; display: inline-flex; }
+.tamanho input {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  margin: 0; opacity: 0; cursor: pointer;
+}
+.tamanho span {
+  min-width: 48px; height: 40px; padding: 0 14px;
+  display: inline-grid; place-items: center;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface-2); color: var(--text-2);
+  font-size: .86rem; font-weight: 600;
+  transition: background .16s var(--ease), border-color .16s var(--ease), color .16s var(--ease);
+}
+.tamanho:hover span { border-color: #3a3a46; color: var(--text); }
+.tamanho input:checked + span {
+  background: var(--primary-soft); border-color: var(--primary); color: var(--primary);
+}
+.tamanho input:focus-visible + span {
+  outline: 2px solid var(--primary); outline-offset: 2px;
+}
+
 .whats-card { margin-bottom: 20px; }
 
 .whats-card__head {
@@ -81,6 +109,13 @@
   font-size: .8rem; color: var(--text-3); margin-top: 1px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.prod-row__tamanhos { display: flex; gap: 4px; margin-top: 4px; }
+.prod-row__tamanhos span {
+  min-width: 22px; padding: 1px 5px; text-align: center;
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: .64rem; font-weight: 600; color: var(--text-2);
+}
+
 .prod-row__precos {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   margin-top: 5px; font-size: .86rem; color: var(--text);
@@ -105,10 +140,6 @@
 .lista-vazia .fw-600 { color: var(--text-2); font-size: .95rem; }
 .lista-vazia p { max-width: 330px; }
 
-.login-note {
-  margin-top: 16px; font-size: .76rem; line-height: 1.5;
-  color: var(--text-3); text-align: center;
-}
 .auth-foot a { color: var(--text-2); }
 .auth-foot a:hover { color: var(--primary); }
 
@@ -124,12 +155,6 @@
   border-color: var(--error);
   box-shadow: 0 0 0 4px rgba(255, 107, 107, .14);
 }
-
-.login-dica {
-  margin-top: 8px; font-size: .75rem; line-height: 1.5;
-  color: var(--text-3);
-}
-.login-dica strong { color: var(--text-2); font-weight: 600; }
 
 @media (max-width: 960px) {
   .admin-grid { grid-template-columns: 1fr; }

@@ -82,6 +82,12 @@ function cartaoHTML(produto) {
          onerror="this.remove()">`
     : '';
 
+  const tamanhos = produto.tamanhos.length
+    ? `<p class="card__tamanhos" aria-label="Tamanhos disponíveis">${produto.tamanhos
+        .map((tamanho) => `<span>${escapar(tamanho)}</span>`)
+        .join('')}</p>`
+    : '';
+
   const precos = promo
     ? `<div class="precos precos--promo">
          <span class="precos__de">${formatarBRL(produto.preco)}</span>
@@ -102,6 +108,7 @@ function cartaoHTML(produto) {
       <div class="card__body">
         <h2 class="card__title">${escapar(produto.nome)}</h2>
         <p class="card__desc">${escapar(produto.descricao)}</p>
+        ${tamanhos}
         <div class="card__foot">
           ${precos}
           <button class="btn-add" type="button" data-adicionar="${escapar(produto.id)}"
@@ -158,6 +165,7 @@ async function carregarCatalogo() {
 
   try {
     produtos = await listarProdutos();
+    sincronizarTamanhos();
     catalogoCarregado = true;
     renderizarVitrine();
   } catch (erro) {
@@ -178,12 +186,29 @@ async function atualizarWhatsApp() {
   }
 }
 
-function itensDoCarrinho() {
+function sincronizarTamanhos() {
+  let alterado = false;
 
+  carrinho.forEach((item) => {
+    const produto = produtos.find((p) => p.id === item.id);
+    if (!produto) return;
+
+    if (!produto.tamanhos.includes(item.tamanho) && item.tamanho !== '') {
+      item.tamanho = '';
+      alterado = true;
+    }
+  });
+
+  if (alterado) salvarCarrinho(carrinho);
+}
+
+function itensDoCarrinho() {
   return carrinho
     .map((item) => {
       const produto = produtos.find((p) => p.id === item.id);
-      return produto ? { produto, quantidade: item.quantidade } : null;
+      return produto
+        ? { produto, quantidade: item.quantidade, tamanho: item.tamanho || '' }
+        : null;
     })
     .filter(Boolean);
 }
@@ -209,31 +234,41 @@ function atualizarContador() {
   el.contador.hidden = quantidade === 0;
 }
 
+function encontrarItem(id, tamanho) {
+  return carrinho.find((i) => i.id === id && (i.tamanho || '') === (tamanho || ''));
+}
+
 function adicionarAoCarrinho(id) {
   const produto = produtos.find((p) => p.id === id);
   if (!produto) return;
 
-  const item = carrinho.find((i) => i.id === id);
+  const tamanho = produto.tamanhos[0] || '';
+  const item = encontrarItem(id, tamanho);
+
   if (item) {
     item.quantidade += 1;
   } else {
-    carrinho.push({ id, quantidade: 1 });
+    carrinho.push({ id, tamanho, quantidade: 1 });
   }
 
   salvarCarrinho(carrinho);
   atualizarContador();
   renderizarCarrinho();
-  mostrarToast(`"${produto.nome}" adicionado ao carrinho.`);
+  mostrarToast(
+    produto.tamanhos.length
+      ? `"${produto.nome}" adicionado. Confira o tamanho no carrinho.`
+      : `"${produto.nome}" adicionado ao carrinho.`,
+  );
 }
 
-function alterarQuantidade(id, delta) {
-  const item = carrinho.find((i) => i.id === id);
+function alterarQuantidade(id, tamanho, delta) {
+  const item = encontrarItem(id, tamanho);
   if (!item) return;
 
   item.quantidade += delta;
 
   if (item.quantidade < 1) {
-    carrinho = carrinho.filter((i) => i.id !== id);
+    carrinho = carrinho.filter((i) => i !== item);
   }
 
   salvarCarrinho(carrinho);
@@ -241,54 +276,94 @@ function alterarQuantidade(id, delta) {
   renderizarCarrinho();
 }
 
-function removerDoCarrinho(id) {
-  carrinho = carrinho.filter((i) => i.id !== id);
+function definirTamanho(id, tamanhoAtual, novoTamanho) {
+  const item = encontrarItem(id, tamanhoAtual);
+  if (!item || item.tamanho === novoTamanho) return;
+
+  const existente = encontrarItem(id, novoTamanho);
+
+  if (existente) {
+    existente.quantidade += item.quantidade;
+    carrinho = carrinho.filter((i) => i !== item);
+  } else {
+    item.tamanho = novoTamanho;
+  }
+
+  salvarCarrinho(carrinho);
+  atualizarContador();
+  renderizarCarrinho();
+}
+
+function removerDoCarrinho(id, tamanho) {
+  const item = encontrarItem(id, tamanho);
+  carrinho = carrinho.filter((i) => i !== item);
   salvarCarrinho(carrinho);
   atualizarContador();
   renderizarCarrinho();
 
   const produto = produtos.find((p) => p.id === id);
-  mostrarToast(`"${produto ? produto.nome : 'Produto'}" removido do carrinho.`);
+  const etiqueta = tamanho ? ` (Tam. ${tamanho})` : '';
+  mostrarToast(`"${produto ? produto.nome : 'Produto'}"${etiqueta} removido do carrinho.`);
 }
 
-function linhaCarrinhoHTML({ produto, quantidade }) {
+function linhaCarrinhoHTML({ produto, quantidade, tamanho }) {
   const promo = temPromocao(produto);
   const unitario = precoEfetivo(produto);
   const subtotal = unitario * quantidade;
   const imagem = imagemSegura(produto.imagem);
+  const nome = escapar(produto.nome);
+  const id = escapar(produto.id);
+  const atual = escapar(tamanho);
+  const rotulo = tamanho ? `${nome} (tamanho ${escapar(tamanho)})` : nome;
+
+  const seletor = produto.tamanhos.length
+    ? `<div class="linha__tamanhos" role="group" aria-label="Tamanho de ${nome}">
+         ${produto.tamanhos
+           .map(
+             (opcao) => `<button type="button"
+               class="linha__tam${opcao === tamanho ? ' is-ativo' : ''}"
+               data-tam="${escapar(opcao)}" data-id="${id}" data-tam-atual="${atual}"
+               aria-pressed="${opcao === tamanho}"
+               aria-label="Tamanho ${escapar(opcao)} de ${nome}">${escapar(opcao)}</button>`,
+           )
+           .join('')}
+       </div>`
+    : '';
 
   return `
-    <div class="linha" data-id="${escapar(produto.id)}">
+    <div class="linha" data-id="${id}" data-tamanho="${atual}">
       <div class="linha__thumb">
         ${imagem ? `<img src="${escapar(imagem)}" alt="" onerror="this.remove()">` : svgPresente(20)}
       </div>
       <div class="linha__info">
-        <p class="linha__nome">${escapar(produto.nome)}</p>
+        <p class="linha__nome">${nome}</p>
+        ${seletor}
         <p class="linha__valor">
           ${formatarBRL(unitario)} cada
           ${promo ? `<s>${formatarBRL(produto.preco)}</s>` : ''}
         </p>
-        <div class="qtd" role="group" aria-label="Quantidade de ${escapar(produto.nome)}">
-          <button type="button" data-menos="${escapar(produto.id)}" aria-label="Diminuir quantidade de ${escapar(produto.nome)}">−</button>
+        <div class="qtd" role="group" aria-label="Quantidade de ${rotulo}">
+          <button type="button" data-menos="${id}" data-tam-atual="${atual}" aria-label="Diminuir quantidade de ${rotulo}">−</button>
           <span aria-live="polite">${quantidade}</span>
-          <button type="button" data-mais="${escapar(produto.id)}" aria-label="Aumentar quantidade de ${escapar(produto.nome)}">+</button>
+          <button type="button" data-mais="${id}" data-tam-atual="${atual}" aria-label="Aumentar quantidade de ${rotulo}">+</button>
         </div>
       </div>
       <div class="linha__dir">
         <strong class="linha__sub">${formatarBRL(subtotal)}</strong>
-        <button class="remover" type="button" data-remover="${escapar(produto.id)}">remover</button>
+        <button class="remover" type="button" data-remover="${id}" data-tam-atual="${atual}" aria-label="Remover ${rotulo} do carrinho">remover</button>
       </div>
     </div>`;
 }
 
 function montarMensagem(itens, totais) {
-  const linhas = itens.map(({ produto, quantidade }) => {
+  const linhas = itens.map(({ produto, quantidade, tamanho }) => {
     const unitario = precoEfetivo(produto);
     const subtotal = unitario * quantidade;
     const detalhePromo = temPromocao(produto)
       ? ` (promoção, de ${formatarBRL(produto.preco)})`
       : '';
-    return `• ${produto.nome} — ${quantidade}x ${formatarBRL(unitario)}${detalhePromo} = ${formatarBRL(subtotal)}`;
+    const detalheTamanho = tamanho ? `Tam. ${tamanho} — ` : '';
+    return `• ${produto.nome} — ${detalheTamanho}${quantidade}x ${formatarBRL(unitario)}${detalhePromo} = ${formatarBRL(subtotal)}`;
   });
 
   const economia = totais.economia > 0 ? `\nEconomia: ${formatarBRL(totais.economia)}` : '';
@@ -323,9 +398,14 @@ function renderizarCarrinho() {
   } else {
     el.corpo.innerHTML = itens.map(linhaCarrinhoHTML).join('');
 
-    const linkWhats = numero
-      ? `https://wa.me/${numero}?text=${encodeURIComponent(montarMensagem(itens, totais))}`
-      : '';
+    const semTamanho = itens.some(
+      ({ produto, tamanho }) => produto.tamanhos.length > 0 && !tamanho,
+    );
+
+    const linkWhats =
+      numero && !semTamanho
+        ? `https://wa.me/${numero}?text=${encodeURIComponent(montarMensagem(itens, totais))}`
+        : '';
 
     el.rodapeCarrinho.innerHTML = `
       <div class="totais">
@@ -343,12 +423,15 @@ function renderizarCarrinho() {
         </div>
       </div>
       ${
-        linkWhats
-          ? `<a class="btn-wa" id="btnWhats" href="${escapar(linkWhats)}" target="_blank" rel="noopener">
-               ${svgWhatsApp()} Finalizar no WhatsApp
-             </a>`
-          : `<p class="nota">WhatsApp da loja ainda não configurado. Cadastre o número em Administração → WhatsApp da loja.</p>
+        semTamanho
+          ? `<p class="nota nota--alerta">Escolha o tamanho de cada item para finalizar o pedido.</p>
              <a class="btn-wa" aria-disabled="true" tabindex="-1">${svgWhatsApp()} Finalizar no WhatsApp</a>`
+          : linkWhats
+            ? `<a class="btn-wa" id="btnWhats" href="${escapar(linkWhats)}" target="_blank" rel="noopener">
+                 ${svgWhatsApp()} Finalizar no WhatsApp
+               </a>`
+            : `<p class="nota">WhatsApp da loja ainda não configurado. Cadastre o número em Administração → WhatsApp da loja.</p>
+               <a class="btn-wa" aria-disabled="true" tabindex="-1">${svgWhatsApp()} Finalizar no WhatsApp</a>`
       }
       <button class="btn-sec" type="button" id="btnCopiar">Copiar pedido</button>
       <p class="nota">O pedido é enviado por mensagem; o pagamento é combinado na conversa.</p>`;
@@ -414,10 +497,12 @@ el.corpo.addEventListener('click', (evento) => {
   const mais = evento.target.closest('[data-mais]');
   const menos = evento.target.closest('[data-menos]');
   const remover = evento.target.closest('[data-remover]');
+  const tamanho = evento.target.closest('[data-tam]');
 
-  if (mais) alterarQuantidade(mais.dataset.mais, 1);
-  if (menos) alterarQuantidade(menos.dataset.menos, -1);
-  if (remover) removerDoCarrinho(remover.dataset.remover);
+  if (mais) alterarQuantidade(mais.dataset.mais, mais.dataset.tamAtual, 1);
+  if (menos) alterarQuantidade(menos.dataset.menos, menos.dataset.tamAtual, -1);
+  if (remover) removerDoCarrinho(remover.dataset.remover, remover.dataset.tamAtual);
+  if (tamanho) definirTamanho(tamanho.dataset.id, tamanho.dataset.tamAtual, tamanho.dataset.tam);
 });
 
 el.rodapeCarrinho.addEventListener('click', (evento) => {
@@ -436,6 +521,7 @@ document.addEventListener('keydown', (evento) => {
 window.addEventListener('storage', (evento) => {
   if (evento.key === CONFIG.chaveCarrinho) {
     carrinho = lerCarrinho();
+    sincronizarTamanhos();
     atualizarContador();
     renderizarCarrinho();
   }

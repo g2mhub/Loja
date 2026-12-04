@@ -1,7 +1,9 @@
 import { CONFIG } from './config.js';
 import { MENSAGEM_SEM_BACKEND, supabase } from './supabase.js';
 
-const COLUNAS_PRODUTO = 'id, nome, descricao, preco, preco_promocional, imagem';
+const COLUNAS_PRODUTO = 'id, nome, descricao, preco, preco_promocional, imagem, tamanhos';
+
+export const TAMANHOS = ['P', 'M', 'G', 'GG'];
 
 export function formatarBRL(valor) {
   return Number(valor || 0).toLocaleString('pt-BR', {
@@ -96,6 +98,11 @@ export function traduzErro(erro) {
   return mensagem || 'Ocorreu um erro inesperado.';
 }
 
+function normalizarTamanhos(valor) {
+  if (!Array.isArray(valor)) return [];
+  return TAMANHOS.filter((tamanho) => valor.includes(tamanho));
+}
+
 function normalizarProduto(linha) {
   return {
     id: String(linha.id),
@@ -107,6 +114,7 @@ function normalizarProduto(linha) {
         ? null
         : Number(linha.preco_promocional),
     imagem: imagemSegura(linha.imagem),
+    tamanhos: normalizarTamanhos(linha.tamanhos),
   };
 }
 
@@ -117,6 +125,7 @@ function dadosDoProduto(produto) {
     preco: produto.preco,
     preco_promocional: produto.precoPromocional,
     imagem: produto.imagem || null,
+    tamanhos: normalizarTamanhos(produto.tamanhos),
   };
 }
 
@@ -194,10 +203,14 @@ export function lerCarrinho() {
     const lista = JSON.parse(localStorage.getItem(CONFIG.chaveCarrinho) || '[]');
     if (!Array.isArray(lista)) return [];
     return lista
-      .map((item) => ({
-        id: String(item.id || ''),
-        quantidade: Math.max(1, Math.floor(Number(item.quantidade) || 1)),
-      }))
+      .map((item) => {
+        const tamanho = String(item.tamanho || '').toUpperCase();
+        return {
+          id: String(item.id || ''),
+          tamanho: TAMANHOS.includes(tamanho) ? tamanho : '',
+          quantidade: Math.max(1, Math.floor(Number(item.quantidade) || 1)),
+        };
+      })
       .filter((item) => item.id);
   } catch (erro) {
     console.warn('Não foi possível ler o carrinho salvo.', erro);

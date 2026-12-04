@@ -44,6 +44,7 @@ const el = {
   preco: document.getElementById('preco'),
   promo: document.getElementById('promo'),
   imagem: document.getElementById('imagem'),
+  tamanhos: Array.from(document.querySelectorAll('input[name="tamanhos"]')),
   btnSalvar: document.getElementById('btnSalvar'),
   btnCancelar: document.getElementById('btnCancelar'),
 
@@ -117,6 +118,7 @@ function validarFormulario() {
   const promoTexto = el.promo.value.trim();
   const promo = promoTexto ? paraNumero(promoTexto) : null;
   const imagem = el.imagem.value.trim();
+  const tamanhos = el.tamanhos.filter((campo) => campo.checked).map((campo) => campo.value);
   let primeiroInvalido = null;
 
   const invalido = (input, mensagem) => {
@@ -150,6 +152,7 @@ function validarFormulario() {
     preco,
     precoPromocional: promoTexto ? promo : null,
     imagem,
+    tamanhos,
   };
 }
 
@@ -163,6 +166,9 @@ function preencherFormulario(produto) {
       ? formatarCampoMoeda(Math.round(produto.precoPromocional * 100).toString())
       : '';
   el.imagem.value = produto.imagem || '';
+  el.tamanhos.forEach((campo) => {
+    campo.checked = produto.tamanhos.includes(campo.value);
+  });
 
   el.formTitulo.textContent = 'Editar produto';
   el.formSub.textContent = 'Atualize os dados e salve para publicar na vitrine.';
@@ -267,6 +273,11 @@ function produtoHTML(produto) {
       <div class="prod-row__body">
         <p class="prod-row__nome">${escapar(produto.nome)}</p>
         <p class="prod-row__desc">${escapar(produto.descricao)}</p>
+        ${
+          produto.tamanhos.length
+            ? `<p class="prod-row__tamanhos">${produto.tamanhos.map((tamanho) => `<span>${escapar(tamanho)}</span>`).join('')}</p>`
+            : ''
+        }
         <div class="prod-row__precos">
           ${promo ? `<s>${formatarBRL(produto.preco)}</s><b>${formatarBRL(precoEfetivo(produto))}</b><span class="pill-promo">Promoção</span>` : `<b>${formatarBRL(produto.preco)}</b>`}
         </div>

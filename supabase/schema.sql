@@ -10,8 +10,15 @@ create table if not exists public.produtos (
     or (preco_promocional > 0 and preco_promocional < preco)
   ),
   imagem text,
+  tamanhos text[] not null default '{}',
   criado_em timestamptz not null default now()
 );
+
+alter table public.produtos add column if not exists tamanhos text[] not null default '{}';
+
+alter table public.produtos drop constraint if exists produtos_tamanhos_validos;
+alter table public.produtos add constraint produtos_tamanhos_validos
+  check (tamanhos <@ array['P', 'M', 'G', 'GG']::text[]);
 
 alter table public.produtos enable row level security;
 

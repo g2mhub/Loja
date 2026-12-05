@@ -27,6 +27,20 @@ alter table public.produtos drop constraint if exists produtos_categoria_valida;
 alter table public.produtos add constraint produtos_categoria_valida
   check (char_length(trim(categoria)) <= 40);
 
+alter table public.produtos add column if not exists imagens text[] not null default '{}';
+
+alter table public.produtos add column if not exists sob_encomenda boolean not null default false;
+
+alter table public.produtos add column if not exists prazo text not null default '';
+
+alter table public.produtos drop constraint if exists produtos_imagens_validas;
+alter table public.produtos add constraint produtos_imagens_validas
+  check (cardinality(imagens) <= 6);
+
+alter table public.produtos drop constraint if exists produtos_prazo_valido;
+alter table public.produtos add constraint produtos_prazo_valido
+  check (char_length(trim(prazo)) <= 40);
+
 alter table public.produtos enable row level security;
 
 drop policy if exists "produtos leitura publica" on public.produtos;

@@ -10,7 +10,7 @@ import {
   agruparCategorias,
   apenasDigitos,
   atualizarProduto,
-  chaveCategoria,
+  compararPorCategoria,
   criarProduto,
   escapar,
   formatarBRL,
@@ -19,6 +19,8 @@ import {
   imagemSegura,
   lerWhatsApp,
   listarProdutos,
+  MAX_IMAGENS,
+  normalizarTexto,
   paraNumero,
   precoEfetivo,
   removerProduto,
@@ -47,7 +49,9 @@ const el = {
   listaCategorias: document.getElementById('listaCategorias'),
   preco: document.getElementById('preco'),
   promo: document.getElementById('promo'),
-  imagem: document.getElementById('imagem'),
+  imagens: document.getElementById('imagens'),
+  sobEncomenda: document.getElementById('sobEncomenda'),
+  prazo: document.getElementById('prazo'),
   tamanhos: Array.from(document.querySelectorAll('input[name="tamanhos"]')),
   btnSalvar: document.getElementById('btnSalvar'),
   btnCancelar: document.getElementById('btnCancelar'),
@@ -58,6 +62,7 @@ const el = {
 
   lista: document.getElementById('lista'),
   contador: document.getElementById('contadorProdutos'),
+  ordemLista: document.getElementById('ordemLista'),
 
   dialog: document.getElementById('dialogExcluir'),
   dialogMsg: document.getElementById('dialogMsg'),
@@ -111,7 +116,7 @@ function limparErro(input) {
 }
 
 function limparErros() {
-  [el.nome, el.descricao, el.categoria, el.preco, el.promo, el.imagem].forEach(limparErro);
+  [el.nome, el.descricao, el.categoria, el.preco, el.promo, el.imagens, el.prazo].forEach(limparErro);
 }
 
 function validarFormulario() {
@@ -123,7 +128,10 @@ function validarFormulario() {
   const preco = paraNumero(el.preco.value);
   const promoTexto = el.promo.value.trim();
   const promo = promoTexto ? paraNumero(promoTexto) : null;
-  const imagem = el.imagem.value.trim();
+  const imagens = el.imagens.value
+    .split(/\r?\n/)
+    .map((linha) => linha.trim())
+    .filter(Boolean);
   const tamanhos = el.tamanhos.filter((campo) => campo.checked).map((campo) => campo.value);
   let primeiroInvalido = null;
 
@@ -142,8 +150,13 @@ function validarFormulario() {
     invalido(el.promo, 'O valor promocional deve ser menor que o preço.');
   }
 
-  if (imagem && !imagemSegura(imagem)) {
-    invalido(el.imagem, 'Use uma URL http(s) ou um caminho como assets/foto.jpg.');
+  if (imagens.length > MAX_IMAGENS) {
+    invalido(el.imagens, `Use no máximo ${MAX_IMAGENS} imagens.`);
+  }
+
+  const imagemInvalida = imagens.find((url) => !imagemSegura(url));
+  if (imagemInvalida) {
+    invalido(el.imagens, `Endereço inválido: ${imagemInvalida}. Use http(s) ou assets/foto.jpg.`);
   }
 
   if (primeiroInvalido) {
@@ -158,8 +171,10 @@ function validarFormulario() {
     categoria,
     preco,
     precoPromocional: promoTexto ? promo : null,
-    imagem,
+    imagens,
     tamanhos,
+    sobEncomenda: el.sobEncomenda.checked,
+    prazo: el.prazo.value.trim(),
   };
 }
 
@@ -173,7 +188,9 @@ function preencherFormulario(produto) {
     produto.precoPromocional != null
       ? formatarCampoMoeda(Math.round(produto.precoPromocional * 100).toString())
       : '';
-  el.imagem.value = produto.imagem || '';
+  el.imagens.value = produto.imagens.join('\n');
+  el.sobEncomenda.checked = produto.sobEncomenda;
+  el.prazo.value = produto.prazo || '';
   el.tamanhos.forEach((campo) => {
     campo.checked = produto.tamanhos.includes(campo.value);
   });
@@ -271,7 +288,7 @@ async function salvarConfigWhatsApp() {
 
 function produtoHTML(produto) {
   const promo = temPromocao(produto);
-  const imagem = imagemSegura(produto.imagem);
+  const imagem = produto.imagens[0] || '';
 
   return `
     <div class="prod-row" data-id="${escapar(produto.id)}">
@@ -282,6 +299,11 @@ function produtoHTML(produto) {
         <p class="prod-row__nome">${escapar(produto.nome)}</p>
         <p class="prod-row__desc">${escapar(produto.descricao)}</p>
         ${produto.categoria ? `<p class="prod-row__cat">${escapar(rotuloCategoria(produto.categoria))}</p>` : ''}
+        ${
+          produto.sobEncomenda
+            ? `<p class="prod-row__encomenda">Sob encomenda${produto.prazo ? ` · ${escapar(produto.prazo)}` : ''}</p>`
+            : ''
+        }
         ${
           produto.tamanhos.length
             ? `<p class="prod-row__tamanhos">${produto.tamanhos.map((tamanho) => `<span>${escapar(tamanho)}</span>`).join('')}</p>`
@@ -316,12 +338,12 @@ function renderizarLista() {
     return;
   }
 
-  el.lista.innerHTML = produtos.map(produtoHTML).join('');
+  const lista = el.ordemLista.value === 'categoria' ? [...produtos].sort(compararPorCategoria) : produtos;
+  el.lista.innerHTML = lista.map(produtoHTML).join('');
 }
 
 function rotuloCategoria(categoria) {
-  const chave = chaveCategoria(categoria);
-  return rotulosCategoria.get(chave) || String(categoria || '').trim();
+  return rotulosCategoria.get(normalizarTexto(categoria)) || String(categoria || '').trim();
 }
 
 function atualizarCategorias() {
@@ -499,7 +521,7 @@ el.btnCancelar.addEventListener('click', () => {
   });
 });
 
-[el.nome, el.descricao, el.categoria, el.imagem].forEach((input) => {
+[el.nome, el.descricao, el.categoria, el.imagens, el.prazo].forEach((input) => {
   input.addEventListener('input', () => limparErro(input));
 });
 
@@ -514,6 +536,8 @@ el.lista.addEventListener('click', (evento) => {
 
   if (excluir) abrirDialogoExclusao(excluir.dataset.excluir);
 });
+
+el.ordemLista.addEventListener('change', renderizarLista);
 
 el.btnCancelarExclusao.addEventListener('click', fecharDialogoExclusao);
 el.btnConfirmarExclusao.addEventListener('click', confirmarExclusao);

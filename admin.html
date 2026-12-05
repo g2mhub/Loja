@@ -160,10 +160,27 @@
             </div>
 
             <div class="field">
-              <label for="imagem">Imagem (URL opcional)</label>
-              <input type="url" id="imagem" placeholder="https://… ou assets/foto.jpg" autocomplete="off">
+              <label for="imagens">Imagens (URLs opcionais, uma por linha)</label>
+              <textarea id="imagens" rows="3" placeholder="https://…&#10;assets/foto.jpg"></textarea>
               <span class="field__err"></span>
-              <p class="field__help">Sem imagem, o produto usa um placeholder com o ícone da loja.</p>
+              <p class="field__help">Até 6 imagens. A primeira é a capa do card, as demais viram miniaturas na vitrine.</p>
+            </div>
+
+            <div class="field">
+              <span class="field__label">Produção</span>
+              <label class="switch">
+                <input type="checkbox" id="sobEncomenda">
+                <span class="switch__slider"></span>
+                Sob encomenda
+              </label>
+              <p class="field__help">Ative para exibir o selo “Sob encomenda” no card do produto.</p>
+            </div>
+
+            <div class="field">
+              <label for="prazo">Prazo de produção</label>
+              <input type="text" id="prazo" maxlength="40" placeholder="Ex.: 7 dias úteis" autocomplete="off">
+              <span class="field__err"></span>
+              <p class="field__help">Aparece junto ao selo. Em branco, o card mostra apenas “Sob encomenda”.</p>
             </div>
 
             <div class="form-actions">
@@ -179,7 +196,16 @@
               <h2 class="card__title">Catálogo</h2>
               <p class="card__sub">Itens disponíveis na vitrine</p>
             </div>
-            <span class="badge" id="contadorProdutos">0 produtos</span>
+            <div class="lista-head__acoes">
+              <label class="lista-head__ordem">
+                Ordenar
+                <select id="ordemLista" class="field-select">
+                  <option value="cadastro">Ordem de cadastro</option>
+                  <option value="categoria">Categoria (A–Z)</option>
+                </select>
+              </label>
+              <span class="badge" id="contadorProdutos">0 produtos</span>
+            </div>
           </div>
 
           <div class="prod-list" id="lista"></div>

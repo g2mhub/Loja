@@ -93,6 +93,8 @@ main.wrap { flex: 1 0 auto; width: 100%; }
 }
 
 .filtros { display: grid; gap: 12px; margin: 22px 0 6px; }
+.filtros__topo { display: flex; align-items: center; gap: 10px; }
+.filtros__topo .busca { flex: 1; min-width: 0; }
 
 .busca {
   display: flex; align-items: center; gap: 10px;
@@ -106,6 +108,23 @@ main.wrap { flex: 1 0 auto; width: 100%; }
   color: var(--text); font-size: .92rem;
 }
 .busca input::placeholder { color: var(--text-3); }
+
+.ordem {
+  display: flex; flex-shrink: 0; align-items: center; gap: 8px;
+  height: 46px; padding: 0 4px 0 14px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--text-3); font-size: .82rem; white-space: nowrap;
+}
+.ordem:focus-within { border-color: var(--primary); }
+.ordem select {
+  height: 38px; border: 0; outline: 0; background: transparent;
+  color: var(--text); font-size: .86rem; padding: 0 8px; cursor: pointer;
+}
+.ordem select option { background: var(--surface); color: var(--text); }
+@media (max-width: 480px) {
+  .filtros__topo { flex-direction: column; align-items: stretch; }
+  .ordem { justify-content: space-between; }
+}
 
 .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
 .chips[hidden] { display: none; }
@@ -144,6 +163,26 @@ main.wrap { flex: 1 0 auto; width: 100%; }
   display: grid; place-items: center; height: 100%; color: var(--text-3);
   font-size: .78rem; text-align: center; padding: 12px;
 }
+.card__miniaturas {
+  position: absolute; left: 8px; right: 8px; bottom: 8px;
+  display: flex; gap: 6px; overflow-x: auto; padding: 2px;
+  scrollbar-width: none;
+}
+.card__miniaturas::-webkit-scrollbar { height: 0; }
+.card__miniatura {
+  flex: 0 0 auto; width: 34px; height: 34px; padding: 0;
+  border: 1px solid rgba(255, 255, 255, .28); border-radius: 8px;
+  overflow: hidden; background: rgba(14, 14, 17, .6); cursor: pointer;
+}
+.card__miniatura img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.card__miniatura[aria-pressed="true"] { border-color: var(--primary); }
+
+.card__encomenda {
+  align-self: flex-start; padding: 2px 9px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--text-2); font-size: .7rem; font-weight: 600;
+}
+
 .card__tag {
   position: absolute; top: 10px; left: 10px;
   padding: 4px 10px; border-radius: 999px;

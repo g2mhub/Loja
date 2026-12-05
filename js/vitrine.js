@@ -1,13 +1,13 @@
 import { CONFIG } from './config.js';
 import {
   agruparCategorias,
-  chaveCategoria,
+  compararPorCategoria,
   escapar,
   formatarBRL,
-  imagemSegura,
   lerCarrinho,
   lerWhatsApp,
   listarProdutos,
+  normalizarTexto,
   precoEfetivo,
   salvarCarrinho,
   temPromocao,
@@ -21,6 +21,7 @@ const el = {
   btnRecarregar: document.getElementById('btnRecarregar'),
   status: document.getElementById('status'),
   busca: document.getElementById('busca'),
+  ordem: document.getElementById('ordem'),
   chips: document.getElementById('chips'),
   aviso: document.getElementById('lojaAviso'),
   nome: document.getElementById('lojaNome'),
@@ -54,13 +55,6 @@ function mostrarToast(mensagem) {
   }, 2600);
 }
 
-function normalizar(texto) {
-  return String(texto || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
-
 function svgPresente(tamanho = 22) {
   return `<svg viewBox="0 0 24 24" width="${tamanho}" height="${tamanho}" aria-hidden="true">
     <path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M3 7h18v5H3zM12 7v14M12 7H8a2.5 2.5 0 1 1 0-5c3 0 4 5 4 5zm0 0h4a2.5 2.5 0 1 0 0-5c-3 0-4 5-4 5z"
@@ -79,11 +73,30 @@ function svgWhatsApp() {
 
 function cartaoHTML(produto) {
   const promo = temPromocao(produto);
-  const imagem = imagemSegura(produto.imagem);
+  const imagens = produto.imagens;
+  const capa = imagens[0] || '';
 
-  const midia = imagem
-    ? `<img src="${escapar(imagem)}" alt="${escapar(produto.nome)}"
+  const midia = capa
+    ? `<img class="card__foto" src="${escapar(capa)}" alt="${escapar(produto.nome)}"
          onerror="this.remove()">`
+    : '';
+
+  const miniaturas =
+    imagens.length > 1
+      ? `<div class="card__miniaturas" role="group" aria-label="Fotos de ${escapar(produto.nome)}">
+          ${imagens
+            .map(
+              (url, indice) => `<button class="card__miniatura" type="button" data-foto="${escapar(url)}"
+                aria-pressed="${indice === 0}" aria-label="Foto ${indice + 1} de ${imagens.length}">
+                <img src="${escapar(url)}" alt="" onerror="this.parentElement.remove()">
+              </button>`,
+            )
+            .join('')}
+        </div>`
+      : '';
+
+  const encomenda = produto.sobEncomenda
+    ? `<p class="card__encomenda">Sob encomenda${produto.prazo ? ` · ${escapar(produto.prazo)}` : ''}</p>`
     : '';
 
   const tamanhos = produto.tamanhos.length
@@ -103,16 +116,18 @@ function cartaoHTML(produto) {
 
   return `
     <article class="card">
-      <div class="card__img ${imagem ? '' : 'card__img--sem'}"
-           ${imagem ? '' : `role="img" aria-label="${escapar(produto.nome)} sem imagem"`}>
+      <div class="card__img ${capa ? '' : 'card__img--sem'}"
+           ${capa ? '' : `role="img" aria-label="${escapar(produto.nome)} sem imagem"`}>
         ${midia}
-        ${imagem ? '' : `<span class="card__sem-texto" aria-hidden="true">${svgPresente(30)}<br>Sem imagem</span>`}
+        ${miniaturas}
+        ${capa ? '' : `<span class="card__sem-texto" aria-hidden="true">${svgPresente(30)}<br>Sem imagem</span>`}
         ${promo ? '<span class="card__tag card__tag--promo">Promoção</span>' : ''}
       </div>
       <div class="card__body">
         ${produto.categoria ? `<span class="card__cat">${escapar(produto.categoria)}</span>` : ''}
         <h2 class="card__title">${escapar(produto.nome)}</h2>
         <p class="card__desc">${escapar(produto.descricao)}</p>
+        ${encomenda}
         ${tamanhos}
         <div class="card__foot">
           ${precos}
@@ -146,15 +161,17 @@ function renderizarChips() {
 }
 
 function renderizarVitrine() {
-  const filtro = normalizar(termoBusca);
+  const filtro = normalizarTexto(termoBusca);
   const visiveis = produtos.filter((produto) => {
-    if (categoriaAtiva && chaveCategoria(produto.categoria) !== categoriaAtiva) return false;
+    if (categoriaAtiva && normalizarTexto(produto.categoria) !== categoriaAtiva) return false;
     if (!filtro) return true;
     return (
-      normalizar(produto.nome).includes(filtro) ||
-      normalizar(produto.descricao).includes(filtro)
+      normalizarTexto(produto.nome).includes(filtro) ||
+      normalizarTexto(produto.descricao).includes(filtro)
     );
   });
+
+  if (el.ordem.value === 'categoria') visiveis.sort(compararPorCategoria);
 
   el.grid.innerHTML = visiveis.map(cartaoHTML).join('');
 
@@ -340,7 +357,7 @@ function linhaCarrinhoHTML({ produto, quantidade, tamanho }) {
   const promo = temPromocao(produto);
   const unitario = precoEfetivo(produto);
   const subtotal = unitario * quantidade;
-  const imagem = imagemSegura(produto.imagem);
+  const imagem = produto.imagens[0] || '';
   const nome = escapar(produto.nome);
   const id = escapar(produto.id);
   const atual = escapar(tamanho);
@@ -518,6 +535,10 @@ el.busca.addEventListener('input', (evento) => {
   if (catalogoCarregado) renderizarVitrine();
 });
 
+el.ordem.addEventListener('change', () => {
+  if (catalogoCarregado) renderizarVitrine();
+});
+
 el.chips.addEventListener('click', (evento) => {
   const chip = evento.target.closest('[data-categoria]');
   if (!chip) return;
@@ -530,6 +551,17 @@ el.chips.addEventListener('click', (evento) => {
 el.grid.addEventListener('click', (evento) => {
   const botao = evento.target.closest('[data-adicionar]');
   if (botao) adicionarAoCarrinho(botao.dataset.adicionar);
+
+  const miniatura = evento.target.closest('[data-foto]');
+  if (!miniatura) return;
+
+  const cartao = miniatura.closest('.card');
+  const principal = cartao.querySelector('.card__foto');
+  if (principal) principal.src = miniatura.dataset.foto;
+
+  cartao.querySelectorAll('[data-foto]').forEach((outra) => {
+    outra.setAttribute('aria-pressed', String(outra === miniatura));
+  });
 });
 
 el.corpo.addEventListener('click', (evento) => {

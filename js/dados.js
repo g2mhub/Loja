@@ -1,9 +1,11 @@
 import { CONFIG } from './config.js';
 import { MENSAGEM_SEM_BACKEND, supabase } from './supabase.js';
 
-const COLUNAS_PRODUTO = 'id, nome, descricao, preco, preco_promocional, imagem, tamanhos, categoria';
+const COLUNAS_PRODUTO =
+  'id, nome, descricao, preco, preco_promocional, imagem, imagens, tamanhos, categoria, sob_encomenda, prazo';
 
 export const TAMANHOS = ['P', 'M', 'G', 'GG'];
+export const MAX_IMAGENS = 6;
 
 export function formatarBRL(valor) {
   return Number(valor || 0).toLocaleString('pt-BR', {
@@ -43,8 +45,20 @@ export function imagemSegura(url) {
   return '';
 }
 
-export function chaveCategoria(categoria) {
-  return String(categoria || '')
+export function normalizarImagens(valor) {
+  const linhas = Array.isArray(valor) ? valor : String(valor || '').split(/\r?\n/);
+  const urls = [];
+
+  linhas.forEach((linha) => {
+    const url = imagemSegura(linha);
+    if (url && !urls.includes(url)) urls.push(url);
+  });
+
+  return urls.slice(0, MAX_IMAGENS);
+}
+
+export function normalizarTexto(texto) {
+  return String(texto || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .trim()
@@ -55,18 +69,26 @@ export function agruparCategorias(produtos) {
   const grupos = new Map();
 
   (produtos || []).forEach((produto) => {
-    const rotulo = String(produto.categoria || '').trim();
-    const chave = chaveCategoria(rotulo);
-    if (!chave) return;
-
-    const grupo = grupos.get(chave);
-    if (grupo) grupo.total += 1;
-    else grupos.set(chave, { chave, rotulo, total: 1 });
+    const chave = normalizarTexto(produto.categoria);
+    if (chave && !grupos.has(chave)) grupos.set(chave, String(produto.categoria).trim());
   });
 
-  return [...grupos.values()].sort((a, b) =>
-    a.rotulo.localeCompare(b.rotulo, 'pt-BR', { sensitivity: 'base' }),
-  );
+  return [...grupos]
+    .map(([chave, rotulo]) => ({ chave, rotulo }))
+    .sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR', { sensitivity: 'base' }));
+}
+
+export function compararPorCategoria(a, b) {
+  const categoriaA = normalizarTexto(a.categoria);
+  const categoriaB = normalizarTexto(b.categoria);
+
+  if (categoriaA !== categoriaB) {
+    if (!categoriaA) return 1;
+    if (!categoriaB) return -1;
+    return categoriaA.localeCompare(categoriaB, 'pt-BR');
+  }
+
+  return normalizarTexto(a.nome).localeCompare(normalizarTexto(b.nome), 'pt-BR');
 }
 
 export function temPromocao(produto) {
@@ -130,6 +152,8 @@ function normalizarTamanhos(valor) {
 }
 
 function normalizarProduto(linha) {
+  const imagens = normalizarImagens(linha.imagens || linha.imagem);
+
   return {
     id: String(linha.id),
     nome: String(linha.nome || ''),
@@ -139,21 +163,28 @@ function normalizarProduto(linha) {
       linha.preco_promocional === null || linha.preco_promocional === undefined
         ? null
         : Number(linha.preco_promocional),
-    imagem: imagemSegura(linha.imagem),
+    imagens,
     tamanhos: normalizarTamanhos(linha.tamanhos),
     categoria: String(linha.categoria || '').trim(),
+    sobEncomenda: Boolean(linha.sob_encomenda),
+    prazo: String(linha.prazo || '').trim(),
   };
 }
 
 function dadosDoProduto(produto) {
+  const imagens = normalizarImagens(produto.imagens);
+
   return {
     nome: produto.nome,
     descricao: produto.descricao,
     preco: produto.preco,
     preco_promocional: produto.precoPromocional,
-    imagem: produto.imagem || null,
+    imagem: imagens[0] || null,
+    imagens,
     tamanhos: normalizarTamanhos(produto.tamanhos),
     categoria: String(produto.categoria || '').trim(),
+    sob_encomenda: Boolean(produto.sobEncomenda),
+    prazo: String(produto.prazo || '').trim(),
   };
 }
 

@@ -7,8 +7,10 @@ import {
   validarUsuario,
 } from './auth.js';
 import {
+  agruparCategorias,
   apenasDigitos,
   atualizarProduto,
+  chaveCategoria,
   criarProduto,
   escapar,
   formatarBRL,
@@ -41,6 +43,8 @@ const el = {
   formSub: document.getElementById('formSub'),
   nome: document.getElementById('nome'),
   descricao: document.getElementById('descricao'),
+  categoria: document.getElementById('categoria'),
+  listaCategorias: document.getElementById('listaCategorias'),
   preco: document.getElementById('preco'),
   promo: document.getElementById('promo'),
   imagem: document.getElementById('imagem'),
@@ -64,6 +68,7 @@ const el = {
 };
 
 let produtos = [];
+let rotulosCategoria = new Map();
 let idEmEdicao = null;
 let idParaExcluir = null;
 let salvandoProduto = false;
@@ -106,7 +111,7 @@ function limparErro(input) {
 }
 
 function limparErros() {
-  [el.nome, el.descricao, el.preco, el.promo, el.imagem].forEach(limparErro);
+  [el.nome, el.descricao, el.categoria, el.preco, el.promo, el.imagem].forEach(limparErro);
 }
 
 function validarFormulario() {
@@ -114,6 +119,7 @@ function validarFormulario() {
 
   const nome = el.nome.value.trim();
   const descricao = el.descricao.value.trim();
+  const categoria = el.categoria.value.trim();
   const preco = paraNumero(el.preco.value);
   const promoTexto = el.promo.value.trim();
   const promo = promoTexto ? paraNumero(promoTexto) : null;
@@ -149,6 +155,7 @@ function validarFormulario() {
   return {
     nome,
     descricao,
+    categoria,
     preco,
     precoPromocional: promoTexto ? promo : null,
     imagem,
@@ -160,6 +167,7 @@ function preencherFormulario(produto) {
   idEmEdicao = produto.id;
   el.nome.value = produto.nome;
   el.descricao.value = produto.descricao;
+  el.categoria.value = produto.categoria || '';
   el.preco.value = formatarCampoMoeda(Math.round(produto.preco * 100).toString());
   el.promo.value =
     produto.precoPromocional != null
@@ -273,6 +281,7 @@ function produtoHTML(produto) {
       <div class="prod-row__body">
         <p class="prod-row__nome">${escapar(produto.nome)}</p>
         <p class="prod-row__desc">${escapar(produto.descricao)}</p>
+        ${produto.categoria ? `<p class="prod-row__cat">${escapar(rotuloCategoria(produto.categoria))}</p>` : ''}
         ${
           produto.tamanhos.length
             ? `<p class="prod-row__tamanhos">${produto.tamanhos.map((tamanho) => `<span>${escapar(tamanho)}</span>`).join('')}</p>`
@@ -310,9 +319,24 @@ function renderizarLista() {
   el.lista.innerHTML = produtos.map(produtoHTML).join('');
 }
 
+function rotuloCategoria(categoria) {
+  const chave = chaveCategoria(categoria);
+  return rotulosCategoria.get(chave) || String(categoria || '').trim();
+}
+
+function atualizarCategorias() {
+  const grupos = agruparCategorias(produtos);
+  rotulosCategoria = new Map(grupos.map((grupo) => [grupo.chave, grupo.rotulo]));
+
+  el.listaCategorias.innerHTML = grupos
+    .map((grupo) => `<option value="${escapar(grupo.rotulo)}"></option>`)
+    .join('');
+}
+
 async function carregarProdutos() {
   try {
     produtos = await listarProdutos();
+    atualizarCategorias();
     renderizarLista();
   } catch (erro) {
     console.warn(erro);
@@ -475,7 +499,7 @@ el.btnCancelar.addEventListener('click', () => {
   });
 });
 
-[el.nome, el.descricao, el.imagem].forEach((input) => {
+[el.nome, el.descricao, el.categoria, el.imagem].forEach((input) => {
   input.addEventListener('input', () => limparErro(input));
 });
 

@@ -108,6 +108,7 @@ main.wrap { flex: 1 0 auto; width: 100%; }
 .busca input::placeholder { color: var(--text-3); }
 
 .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.chips[hidden] { display: none; }
 .chips::-webkit-scrollbar { height: 0; }
 .chip {
   flex: 0 0 auto; height: 34px; padding: 0 15px; border-radius: 999px;
@@ -162,6 +163,11 @@ main.wrap { flex: 1 0 auto; width: 100%; }
   font-size: .8rem; color: var(--text-3); line-height: 1.45;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden;
+}
+.card__cat {
+  align-self: flex-start; padding: 2px 9px; border-radius: 999px;
+  background: var(--primary-soft); color: var(--primary);
+  font-size: .68rem; font-weight: 600;
 }
 .card__tamanhos { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
 .card__tamanhos span {

@@ -1,5 +1,7 @@
 import { CONFIG } from './config.js';
 import {
+  agruparCategorias,
+  chaveCategoria,
   escapar,
   formatarBRL,
   imagemSegura,
@@ -19,6 +21,7 @@ const el = {
   btnRecarregar: document.getElementById('btnRecarregar'),
   status: document.getElementById('status'),
   busca: document.getElementById('busca'),
+  chips: document.getElementById('chips'),
   aviso: document.getElementById('lojaAviso'),
   nome: document.getElementById('lojaNome'),
   sub: document.getElementById('lojaSub'),
@@ -36,6 +39,7 @@ const el = {
 let produtos = [];
 let carrinho = lerCarrinho();
 let termoBusca = '';
+let categoriaAtiva = '';
 let whatsappLoja = '';
 let catalogoCarregado = false;
 
@@ -106,6 +110,7 @@ function cartaoHTML(produto) {
         ${promo ? '<span class="card__tag card__tag--promo">Promoção</span>' : ''}
       </div>
       <div class="card__body">
+        ${produto.categoria ? `<span class="card__cat">${escapar(produto.categoria)}</span>` : ''}
         <h2 class="card__title">${escapar(produto.nome)}</h2>
         <p class="card__desc">${escapar(produto.descricao)}</p>
         ${tamanhos}
@@ -118,14 +123,38 @@ function cartaoHTML(produto) {
     </article>`;
 }
 
+function renderizarChips() {
+  const grupos = agruparCategorias(produtos);
+
+  if (grupos.length === 0) {
+    categoriaAtiva = '';
+    el.chips.hidden = true;
+    el.chips.innerHTML = '';
+    return;
+  }
+
+  if (categoriaAtiva && !grupos.some((grupo) => grupo.chave === categoriaAtiva)) {
+    categoriaAtiva = '';
+  }
+
+  el.chips.hidden = false;
+  el.chips.innerHTML = [{ chave: '', rotulo: 'Todas' }, ...grupos]
+    .map(
+      ({ chave, rotulo }) => `<button class="chip" type="button" data-categoria="${escapar(chave)}" aria-pressed="${chave === categoriaAtiva}">${escapar(rotulo)}</button>`,
+    )
+    .join('');
+}
+
 function renderizarVitrine() {
   const filtro = normalizar(termoBusca);
-  const visiveis = produtos.filter(
-    (produto) =>
-      !filtro ||
+  const visiveis = produtos.filter((produto) => {
+    if (categoriaAtiva && chaveCategoria(produto.categoria) !== categoriaAtiva) return false;
+    if (!filtro) return true;
+    return (
       normalizar(produto.nome).includes(filtro) ||
-      normalizar(produto.descricao).includes(filtro),
-  );
+      normalizar(produto.descricao).includes(filtro)
+    );
+  });
 
   el.grid.innerHTML = visiveis.map(cartaoHTML).join('');
 
@@ -140,7 +169,7 @@ function renderizarVitrine() {
       : 'Nenhum produto encontrado';
     el.vazioTexto.textContent = catalogoVazio
       ? 'Estamos preparando novidades. Volte em breve ou fale com a gente no WhatsApp.'
-      : 'Tente outro termo de busca ou limpe o filtro.';
+      : 'Tente outro termo de busca, outra categoria ou limpe os filtros.';
   }
 
   const total = visiveis.length;
@@ -166,6 +195,7 @@ async function carregarCatalogo() {
   try {
     produtos = await listarProdutos();
     sincronizarTamanhos();
+    renderizarChips();
     catalogoCarregado = true;
     renderizarVitrine();
   } catch (erro) {
@@ -486,6 +516,15 @@ async function copiarPedido() {
 el.busca.addEventListener('input', (evento) => {
   termoBusca = evento.target.value;
   if (catalogoCarregado) renderizarVitrine();
+});
+
+el.chips.addEventListener('click', (evento) => {
+  const chip = evento.target.closest('[data-categoria]');
+  if (!chip) return;
+
+  categoriaAtiva = chip.dataset.categoria || '';
+  renderizarChips();
+  renderizarVitrine();
 });
 
 el.grid.addEventListener('click', (evento) => {

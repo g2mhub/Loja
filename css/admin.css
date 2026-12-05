@@ -109,6 +109,11 @@
   font-size: .8rem; color: var(--text-3); margin-top: 1px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.prod-row__cat {
+  display: inline-block; margin-top: 4px; padding: 1px 8px;
+  border-radius: 999px; background: var(--primary-soft);
+  color: var(--primary); font-size: .66rem; font-weight: 600;
+}
 .prod-row__tamanhos { display: flex; gap: 4px; margin-top: 4px; }
 .prod-row__tamanhos span {
   min-width: 22px; padding: 1px 5px; text-align: center;

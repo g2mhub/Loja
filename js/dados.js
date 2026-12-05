@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 import { MENSAGEM_SEM_BACKEND, supabase } from './supabase.js';
 
-const COLUNAS_PRODUTO = 'id, nome, descricao, preco, preco_promocional, imagem, tamanhos';
+const COLUNAS_PRODUTO = 'id, nome, descricao, preco, preco_promocional, imagem, tamanhos, categoria';
 
 export const TAMANHOS = ['P', 'M', 'G', 'GG'];
 
@@ -41,6 +41,32 @@ export function imagemSegura(url) {
   if (!valor) return '';
   if (/^(https?:\/\/|data:image\/|assets\/|\.\/|\/)/i.test(valor)) return valor;
   return '';
+}
+
+export function chaveCategoria(categoria) {
+  return String(categoria || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+export function agruparCategorias(produtos) {
+  const grupos = new Map();
+
+  (produtos || []).forEach((produto) => {
+    const rotulo = String(produto.categoria || '').trim();
+    const chave = chaveCategoria(rotulo);
+    if (!chave) return;
+
+    const grupo = grupos.get(chave);
+    if (grupo) grupo.total += 1;
+    else grupos.set(chave, { chave, rotulo, total: 1 });
+  });
+
+  return [...grupos.values()].sort((a, b) =>
+    a.rotulo.localeCompare(b.rotulo, 'pt-BR', { sensitivity: 'base' }),
+  );
 }
 
 export function temPromocao(produto) {
@@ -115,6 +141,7 @@ function normalizarProduto(linha) {
         : Number(linha.preco_promocional),
     imagem: imagemSegura(linha.imagem),
     tamanhos: normalizarTamanhos(linha.tamanhos),
+    categoria: String(linha.categoria || '').trim(),
   };
 }
 
@@ -126,6 +153,7 @@ function dadosDoProduto(produto) {
     preco_promocional: produto.precoPromocional,
     imagem: produto.imagem || null,
     tamanhos: normalizarTamanhos(produto.tamanhos),
+    categoria: String(produto.categoria || '').trim(),
   };
 }
 
